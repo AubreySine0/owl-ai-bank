@@ -16,7 +16,7 @@ import { closeConversation, writeSummary, writeObservation, listCommunications, 
 import { registerTacServer, tacSmsChannel, markConsoleMode, isConsoleMode, sendVerification, generateVoicemail } from './tac.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-config({ path: resolve(__dirname, '../../../.env'), override: true });
+config({ path: resolve(__dirname, '../.env'), override: true });
 
 const PORT = parseInt(process.env.OWL_PORT || '8085', 10);
 const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);

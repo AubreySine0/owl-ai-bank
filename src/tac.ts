@@ -1,6 +1,12 @@
 // ABOUTME: TAC voice + SMS agent for Owl AI Bank.
 // ABOUTME: VoiceChannel handles ConversationRelay; SMSChannel handles inbound/outbound SMS via Orchestrator.
 
+import { config } from 'dotenv';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+const __dirname = dirname(fileURLToPath(import.meta.url));
+config({ path: resolve(__dirname, '../.env'), override: true });
+
 import OpenAI from 'openai';
 import {
   TAC,
