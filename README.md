@@ -26,7 +26,7 @@ The demo simulates a loan-outreach workflow for a fictional customer ("Aubrey").
 - An **OpenAI API key**
 - Access to the **`twilio-agent-connect`** npm package (see note below)
 
-> **Package note**: `twilio-agent-connect` is installed directly from GitHub (`twilio/twilio-agent-connect-typescript`). `npm install` will pull it automatically — no additional access required.
+> **Package note**: `twilio-agent-connect` is installed from the npm registry. `npm install` will pull it automatically.
 
 ---
 
@@ -85,6 +85,8 @@ In the Twilio Console, point your phone number's webhooks at your ngrok domain:
 | Voice — Call status changes | `https://NGROK_DOMAIN_TAC/webhooks/voice-status` |
 | Messaging — A message comes in | `https://NGROK_DOMAIN_TAC/webhooks/sms-inbound` |
 
+The AMD (Answering Machine Detection) callback is set programmatically on outbound calls — no manual webhook configuration needed for it.
+
 ### 6. Seed the demo customer and capture rules
 
 ```bash
@@ -140,6 +142,7 @@ npm start
 | `TWILIO_PHONE_NUMBER` | console.twilio.com → Phone Numbers (must have SMS + Voice) |
 | `MEMORY_STORE_SID` | Twilio Console → Conversation Memory → your store |
 | `ORCHESTRATOR_CONFIG_SID` | Twilio Console → Conversation Orchestrator → your config |
+| `TWILIO_CONVERSATION_CONFIGURATION_ID` | Same value as `ORCHESTRATOR_CONFIG_SID` — required by TAC SDK |
 | `TWILIO_VERIFY_SERVICE_SID` | console.twilio.com → Verify → Services |
 | `OPENAI_API_KEY` | platform.openai.com → API Keys |
 | `NGROK_DOMAIN_TAC` | ngrok dashboard → Your reserved domain (no `https://`) |
