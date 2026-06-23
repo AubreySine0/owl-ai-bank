@@ -554,7 +554,8 @@ export async function registerTacServer(_fastify: FastifyInstance): Promise<void
   });
 
   const server = new TACServer(tac, {
-    voice: { host: '0.0.0.0', port: TAC_PORT },
+    host: '0.0.0.0',
+    port: TAC_PORT,
     development: true,
     conversationRelayConfig: {
       // Use Twilio native STT/TTS — no external provider hops.
