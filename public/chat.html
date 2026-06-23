@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owl AI Bank — Secure Chat</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0d0d1a;
+      color: #c0c0e0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #0a0a18;
+      border-bottom: 1px solid #1e1e2e;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .owl-logo {
+      width: 32px;
+      height: 32px;
+      background: #7c6aff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    header h1 { font-size: 15px; color: #e0e0f0; font-weight: 600; }
+    header p  { font-size: 11px; color: #5a5a8a; margin-top: 1px; }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      background: #44cc88;
+      border-radius: 50%;
+      margin-left: auto;
+      box-shadow: 0 0 6px #44cc8866;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .msg.agent {
+      align-self: flex-start;
+      background: #1a1a3a;
+      border-bottom-left-radius: 4px;
+      color: #c8c8f0;
+      border-left: 2px solid #7c6aff;
+    }
+
+    .msg.member {
+      align-self: flex-end;
+      background: #1a3a2a;
+      border-bottom-right-radius: 4px;
+      color: #c8f0d8;
+      border-right: 2px solid #44cc88;
+    }
+
+    .msg .label {
+      font-size: 10px;
+      opacity: 0.5;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .typing {
+      align-self: flex-start;
+      background: #1a1a3a;
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+      padding: 10px 16px;
+      font-size: 20px;
+      letter-spacing: 2px;
+      color: #7c6aff;
+      display: none;
+    }
+
+    footer {
+      background: #0a0a18;
+      border-top: 1px solid #1e1e2e;
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #input {
+      flex: 1;
+      background: #111827;
+      border: 1px solid #2a2a4a;
+      border-radius: 20px;
+      color: #e0e0f0;
+      font-size: 14px;
+      padding: 10px 16px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #input:focus { border-color: #7c6aff; }
+    #input::placeholder { color: #3a3a5a; }
+
+    #send {
+      background: #7c6aff;
+      border: none;
+      border-radius: 50%;
+      width: 42px; height: 42px;
+      cursor: pointer;
+      color: white;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    #send:hover { background: #9b8fff; }
+    #send:disabled { background: #2a2a3a; cursor: not-allowed; }
+
+    .welcome {
+      text-align: center;
+      padding: 32px 16px;
+      color: #5a5a8a;
+      font-size: 13px;
+    }
+    .welcome .icon { font-size: 40px; margin-bottom: 12px; }
+    .welcome strong { display: block; color: #8888bb; margin-bottom: 4px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="owl-logo">🦉</div>
+  <div>
+    <h1>Owl AI Bank</h1>
+    <p>Secure Member Chat</p>
+  </div>
+  <div class="status-dot" id="status-dot"></div>
+</header>
+
+<div id="messages">
+  <div class="welcome" id="welcome">
+    <div class="icon">🔒</div>
+    <strong>Secure connection established</strong>
+    A representative will be with you shortly. You can type your message below.
+  </div>
+</div>
+<div class="typing" id="typing">···</div>
+
+<footer>
+  <input id="input" type="text" placeholder="Type a message…" autocomplete="off" />
+  <button id="send">➤</button>
+</footer>
+
+<script>
+  const messagesEl = document.getElementById('messages');
+  const typingEl   = document.getElementById('typing');
+  const inputEl    = document.getElementById('input');
+  const sendBtn    = document.getElementById('send');
+  const statusDot  = document.getElementById('status-dot');
+
+  // Connect to SSE for incoming agent messages
+  const es = new EventSource('/events');
+
+  es.addEventListener('chat-message', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.speaker === 'agent') {
+      hideTyping();
+      addMessage('agent', d.text);
+    }
+  });
+
+  es.onopen = () => { statusDot.style.background = '#44cc88'; };
+  es.onerror = () => { statusDot.style.background = '#cc4444'; };
+
+  function addMessage(speaker, text) {
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const div = document.createElement('div');
+    div.className = `msg ${speaker}`;
+    div.innerHTML = `<div class="label">${speaker === 'agent' ? 'Owl AI' : 'You'}</div>${escHtml(text)}`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showTyping() {
+    typingEl.style.display = 'block';
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function hideTyping() { typingEl.style.display = 'none'; }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = '';
+    sendBtn.disabled = true;
+    addMessage('member', text);
+    showTyping();
+
+    try {
+      await fetch('/chat/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+    } catch (_) { /* SSE will deliver the reply */ }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+</script>
+</body>
+</html>

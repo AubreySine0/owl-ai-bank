@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Owl AI Bank — Agent Console</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      background: #0a0a14;
+      color: #c0c0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      background: #0d0d1a;
+      border-bottom: 1px solid #1e1e2e;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .topbar .logo { font-size: 20px; }
+    .topbar h1 { font-size: 14px; color: #a89aff; font-weight: 600; letter-spacing: 0.03em; }
+    .topbar .spacer { flex: 1; }
+    .connection-badge {
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #1a2a1a;
+      color: #44cc88;
+      border: 1px solid #44cc8840;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .connection-badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #44cc88;
+      box-shadow: 0 0 5px #44cc88;
+    }
+
+    /* ── Action buttons ── */
+    .actions {
+      background: #0d0d1a;
+      border-bottom: 1px solid #1a1a2e;
+      padding: 10px 20px;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    button.action {
+      background: #1a1a2e;
+      color: #a89aff;
+      border: 1px solid #2a2a4a;
+      padding: 7px 14px;
+      cursor: pointer;
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: inherit;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.action:hover { background: #7c6aff; color: white; border-color: #7c6aff; }
+    button.action:disabled { background: #111; color: #333; border-color: #222; cursor: not-allowed; }
+    button.action.active { background: #7c6aff; color: white; border-color: #7c6aff; }
+
+    /* ── Main layout ── */
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      grid-template-rows: 1fr 180px;
+      overflow: hidden;
+      gap: 0;
+    }
+
+    .panel {
+      border: 1px solid #1a1a2e;
+      background: #0a0a14;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      background: #0d0d1a;
+      border-bottom: 1px solid #1a1a2e;
+      padding: 8px 14px;
+      font-size: 10px;
+      color: #5a5a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .panel-header .badge {
+      background: #7c6aff22;
+      color: #7c6aff;
+      padding: 2px 7px;
+      border-radius: 8px;
+      font-size: 10px;
+    }
+
+    /* ── Transcript panel ── */
+    #transcript-panel { grid-column: 1; grid-row: 1; }
+    #transcript {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ── Chat input bar (inside transcript panel) ── */
+    .chat-input-bar {
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid #1a1a2e;
+      background: #0d0d1a;
+      flex-shrink: 0;
+    }
+    .chat-input-bar input {
+      flex: 1;
+      background: #111827;
+      border: 1px solid #2a2a4a;
+      border-radius: 16px;
+      color: #e0e0f0;
+      font-size: 12px;
+      font-family: inherit;
+      padding: 6px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .chat-input-bar input:focus { border-color: #7c6aff; }
+    .chat-input-bar input::placeholder { color: #3a3a5a; }
+    .chat-input-bar button {
+      background: #7c6aff;
+      border: none;
+      border-radius: 50%;
+      width: 30px; height: 30px;
+      cursor: pointer;
+      color: white;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .chat-input-bar button:hover { background: #9b8fff; }
+    .chat-input-bar button:disabled { background: #2a2a3a; cursor: not-allowed; }
+    .transcript-empty {
+      margin: auto;
+      text-align: center;
+      color: #2a2a4a;
+      font-size: 12px;
+    }
+    .transcript-empty .icon { font-size: 32px; margin-bottom: 8px; }
+
+    .bubble {
+      max-width: 80%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .bubble.agent {
+      align-self: flex-start;
+      background: #1a1a3a;
+      border-left: 2px solid #7c6aff;
+      color: #c0c0f0;
+    }
+    .bubble.member {
+      align-self: flex-end;
+      background: #1a3a2a;
+      border-right: 2px solid #44cc88;
+      color: #c0f0d8;
+    }
+    .bubble .from {
+      font-size: 9px;
+      color: #5a5a8a;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .channel-pill {
+      font-size: 8px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: #1e1e3a;
+      color: #5a5a8a;
+      letter-spacing: 0.05em;
+    }
+    .channel-pill.sms   { background: #1a2a3a; color: #6699ff; }
+    .channel-pill.voice { background: #2a1a3a; color: #aa77ff; }
+    .channel-pill.chat  { background: #1a3a2a; color: #44cc88; }
+
+    /* ── Context sidebar ── */
+    #context-panel {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      border-left: 1px solid #1a1a2e;
+      overflow-y: auto;
+    }
+
+    .sidebar-section {
+      border-bottom: 1px solid #1a1a2e;
+      padding: 12px 14px;
+    }
+    .sidebar-section h3 {
+      font-size: 10px;
+      color: #5a5a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+
+    #traits-display {
+      font-size: 11px;
+      line-height: 1.8;
+    }
+    .trait-row { display: flex; justify-content: space-between; gap: 8px; }
+    .trait-key { color: #5a5a8a; }
+    .trait-val { color: #a89aff; text-align: right; max-width: 130px; word-break: break-all; }
+
+    .trait-val.changed {
+      color: #44cc88;
+      animation: flash 1.5s ease-out forwards;
+    }
+    @keyframes flash {
+      0% { background: #44cc8830; border-radius: 3px; }
+      100% { background: transparent; }
+    }
+
+    .stage-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .stage-idle     { background: #222; color: #666; }
+    .stage-smsSent  { background: #1a2a3a; color: #6699ff; }
+    .stage-voicemailLeft { background: #2a1a3a; color: #aa77ff; }
+
+    /* ── Timeline ── */
+    #timeline-list { display: flex; flex-direction: column; gap: 6px; }
+    .timeline-item {
+      background: #0d0d1a;
+      border: 1px solid #1e1e2e;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .timeline-item:hover { border-color: #7c6aff; }
+    .timeline-item .tdate { color: #5a5a8a; font-size: 10px; margin-bottom: 2px; }
+    .timeline-item .tsummary { color: #9090cc; }
+    .timeline-empty { color: #2a2a4a; font-size: 11px; }
+
+    /* ── Log panel ── */
+    #log-panel { grid-column: 1; grid-row: 2; border-top: 1px solid #1a1a2e; }
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px;
+      font-size: 10.5px;
+    }
+    .log-entry {
+      padding: 2px 0;
+      border-bottom: 1px solid #0f0f1e;
+    }
+    .log-entry-row {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .log-entry-row::before { content: '›'; color: #7c6aff; flex-shrink: 0; }
+    .log-time { color: #2a2a4a; flex-shrink: 0; }
+    .log-msg { color: #8080bb; }
+    .log-detail { color: #4a4a6a; font-size: 10px; }
+    .log-toggle {
+      margin-left: auto;
+      cursor: pointer;
+      color: #4a4a7a;
+      font-size: 10px;
+      flex-shrink: 0;
+      user-select: none;
+      padding: 0 4px;
+    }
+    .log-toggle:hover { color: #a89aff; }
+    .log-expandable {
+      display: none;
+      margin: 4px 0 6px 16px;
+      padding: 8px 10px;
+      background: #0d0d1f;
+      border-left: 2px solid #7c6aff44;
+      border-radius: 4px;
+      font-size: 10px;
+      color: #7070aa;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .log-expandable.open { display: block; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: #000000cc;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #0d0d1a;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      width: min(500px, 90vw);
+      max-height: 70vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid #1a1a2e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h2 { font-size: 13px; color: #a89aff; }
+    .modal-close { cursor: pointer; color: #5a5a8a; font-size: 18px; line-height: 1; }
+    .modal-close:hover { color: #c0c0e0; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; font-size: 12px; line-height: 1.7; color: #8888bb; }
+  </style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <span class="logo">🦉</span>
+  <h1>Owl AI Bank — Agent Console</h1>
+  <div class="spacer"></div>
+  <div class="connection-badge">
+    <div class="dot" id="conn-dot"></div>
+    <span id="conn-label">Connecting…</span>
+  </div>
+</div>
+
+<!-- Action buttons -->
+<div class="actions">
+  <button class="action" id="btn-sms" onclick="runSms()">📨 SMS Outreach</button>
+  <button class="action" id="btn-close" onclick="closeChat()">✕ Close Chat</button>
+  <button class="action" id="btn-voice" onclick="runVoice()">📞 Voice Escalation</button>
+</div>
+
+<!-- Main layout -->
+<div class="main">
+
+  <!-- Transcript -->
+  <div class="panel" id="transcript-panel">
+    <div class="panel-header">
+      Active Conversation
+      <span class="badge" id="channel-badge">—</span>
+    </div>
+    <div id="transcript">
+      <div class="transcript-empty" id="transcript-empty">
+        <div class="icon">💬</div>
+        Waiting for interaction…
+      </div>
+    </div>
+    <div class="chat-input-bar">
+      <input id="chat-input" type="text" placeholder="Reply as Aubrey (member)…" autocomplete="off" />
+      <button id="chat-send" title="Send">➤</button>
+    </div>
+  </div>
+
+  <!-- Context sidebar -->
+  <div class="panel" id="context-panel">
+    <div class="panel-header">Member Context</div>
+
+    <div class="sidebar-section">
+      <h3>Live Profile</h3>
+      <div id="traits-display">
+        <div style="color:#2a2a4a;font-size:11px;">Waiting for SMS outreach…</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Memory Timeline</h3>
+      <div id="timeline-list">
+        <div class="timeline-empty">No summaries yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="panel" id="log-panel">
+    <div class="panel-header">
+      Observability Log
+      <button onclick="clearLog()" style="background:none;border:none;color:#3a3a5a;cursor:pointer;font-size:10px;font-family:inherit;">clear</button>
+    </div>
+    <div id="log"></div>
+  </div>
+
+</div>
+
+<!-- Timeline modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Memory Summary</h2>
+      <span class="modal-close" onclick="closeModal()">×</span>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+  // ── SSE ─────────────────────────────────────────────────────────────────────
+  const es = new EventSource('/events');
+  let prevTraits = {};
+
+  es.onopen = () => {
+    document.getElementById('conn-dot').style.background = '#44cc88';
+    document.getElementById('conn-label').textContent = 'Live';
+  };
+  es.onerror = () => {
+    document.getElementById('conn-dot').style.background = '#cc4444';
+    document.getElementById('conn-label').textContent = 'Disconnected';
+  };
+
+  es.addEventListener('log', (e) => {
+    const d = JSON.parse(e.data);
+    addLog(d.message, d.detail, d.timestamp, d.expandable);
+  });
+
+  es.addEventListener('trait-update', (e) => {
+    const d = JSON.parse(e.data);
+    renderTraits(d.traits);
+    prevTraits = { ...d.traits };
+  });
+
+  es.addEventListener('timeline-update', (e) => {
+    const d = JSON.parse(e.data);
+    addTimeline(d.entry);
+  });
+
+  es.addEventListener('conversation-closed', (e) => {
+    showConversationClosed();
+  });
+
+  es.addEventListener('chat-message', (e) => {
+    const d = JSON.parse(e.data);
+    addBubble(d.speaker, d.text, d.channel);
+    document.getElementById('channel-badge').textContent = d.channel === 'voice' ? 'Voice Call' : d.channel === 'chat' ? 'Web Chat' : 'SMS';
+  });
+
+  // ── Traits ──────────────────────────────────────────────────────────────────
+  function renderTraits(traits) {
+    const el = document.getElementById('traits-display');
+    const keys = ['givenName','loanId','loanStatus','outreachStage','isOptedIn'];
+    el.innerHTML = keys.map(k => {
+      const val = traits[k] ?? '—';
+      const changed = prevTraits[k] !== undefined && prevTraits[k] !== val;
+      const valClass = changed ? 'trait-val changed' : 'trait-val';
+      let display = val;
+      if (k === 'outreachStage') {
+        const cls = { idle: 'stage-idle', smsSent: 'stage-smsSent', voicemailLeft: 'stage-voicemailLeft' }[val] || 'stage-idle';
+        display = `<span class="stage-badge ${cls}">${val}</span>`;
+      }
+      return `<div class="trait-row"><span class="trait-key">${k}</span><span class="${valClass}">${display}</span></div>`;
+    }).join('');
+  }
+
+  // ── Log ─────────────────────────────────────────────────────────────────────
+  function addLog(msg, detail, ts, expandable) {
+    const el = document.getElementById('log');
+    const time = ts ? new Date(ts).toLocaleTimeString('en-US', { hour12: false }) : '';
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+
+    const toggleId = expandable ? `exp-${Date.now()}` : null;
+    const toggleBtn = expandable
+      ? `<span class="log-toggle" onclick="toggleExpand('${toggleId}', this)">▶ chunks</span>`
+      : '';
+
+    div.innerHTML = `
+      <div class="log-entry-row">
+        <span class="log-time">${time}</span>
+        <span class="log-msg">${escHtml(msg)}</span>
+        ${detail ? `<span class="log-detail">· ${escHtml(detail)}</span>` : ''}
+        ${toggleBtn}
+      </div>
+      ${expandable ? `<div class="log-expandable" id="${toggleId}">${escHtml(expandable)}</div>` : ''}
+    `;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function toggleExpand(id, btn) {
+    const el = document.getElementById(id);
+    const open = el.classList.toggle('open');
+    btn.textContent = open ? '▼ chunks' : '▶ chunks';
+  }
+
+  function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+  // ── Transcript ───────────────────────────────────────────────────────────────
+  function addBubble(speaker, text, channel) {
+    const empty = document.getElementById('transcript-empty');
+    if (empty) empty.remove();
+    const el = document.getElementById('transcript');
+    const div = document.createElement('div');
+    div.className = `bubble ${speaker}`;
+    const label = speaker === 'agent' ? 'Owl AI' : 'Aubrey';
+    const pill = channel ? `<span class="channel-pill ${channel}">${channel.toUpperCase()}</span>` : '';
+    div.innerHTML = `<div class="from">${escHtml(label)}${pill}</div>${escHtml(text)}`;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // ── Conversation closed banner ───────────────────────────────────────────────
+  function showConversationClosed() {
+    const transcript = document.getElementById('transcript');
+    const banner = document.createElement('div');
+    banner.style.cssText = 'text-align:center;padding:10px;color:#5a5a8a;font-size:11px;border-top:1px solid #1a1a2e;margin-top:8px;';
+    banner.textContent = '— Conversation closed —';
+    transcript.appendChild(banner);
+    transcript.scrollTop = transcript.scrollHeight;
+    document.getElementById('channel-badge').textContent = '—';
+  }
+
+  // ── Timeline ─────────────────────────────────────────────────────────────────
+  const timelineData = [];
+  const agentPhone = '+18882187415';
+
+  function addTimeline(entry) {
+    const list = document.getElementById('timeline-list');
+    const empty = list.querySelector('.timeline-empty');
+    if (empty) empty.remove();
+    timelineData.push(entry);
+    const div = document.createElement('div');
+    div.className = 'timeline-item';
+    div.innerHTML = `<div class="tdate">${escHtml(entry.date)}</div><div class="tsummary">${escHtml(entry.summary)}</div>`;
+    div.onclick = () => openModal(entry);
+    list.appendChild(div);
+  }
+
+  // ── Modal ────────────────────────────────────────────────────────────────────
+  async function openModal(entry) {
+    const { date, summary, conversationId, voicemailText } = entry;
+    document.getElementById('modal-title').textContent = date;
+    const body = document.getElementById('modal-body');
+    document.getElementById('modal').classList.add('open');
+
+    // Voicemail — no conversation thread, show the message that was left
+    if (!conversationId && voicemailText) {
+      body.innerHTML = `
+        <strong style="color:#9090cc">${escHtml(summary)}</strong>
+        <div style="border-top:1px solid #1a1a2e;padding-top:12px;margin-top:12px">
+          <div style="margin-bottom:4px;font-size:10px;color:#5a5a8a;text-transform:uppercase;letter-spacing:.06em">Voicemail left</div>
+          <div style="background:#1a1a2e;border-left:2px solid #aa77ff;padding:8px 12px;border-radius:4px;color:#c0c0f0;line-height:1.6">${escHtml(voicemailText)}</div>
+        </div>`;
+      return;
+    }
+
+    if (!conversationId) {
+      body.innerHTML = `<strong>${escHtml(summary)}</strong>`;
+      return;
+    }
+
+    body.innerHTML = `<strong style="color:#9090cc">${escHtml(summary)}</strong><br><br><em style="color:#3a3a5a">Loading thread…</em>`;
+
+    try {
+      const res = await fetch(`/api/communications/${conversationId}`);
+      const comms = await res.json();
+      if (Array.isArray(comms) && comms.length > 0) {
+        const thread = comms.map(c => {
+          const addr = c.author?.address || '';
+          const ch   = (c.author?.channel || '').toUpperCase();
+          const isAgent = addr === agentPhone || addr === 'owl-ai-agent';
+          const who  = isAgent ? 'Owl AI' : 'Aubrey';
+          const color = isAgent ? '#a89aff' : '#44cc88';
+          const pill = ch ? `<span style="font-size:8px;padding:1px 5px;border-radius:5px;background:#1e1e3a;color:#5a5a8a;margin-left:6px">${escHtml(ch)}</span>` : '';
+          const time = c.createdAt ? new Date(c.createdAt).toLocaleTimeString('en-US', { hour12: false }) : '';
+          return `<div style="margin-bottom:10px">
+            <div style="font-size:10px;color:#5a5a8a;margin-bottom:2px">
+              <strong style="color:${color}">${escHtml(who)}</strong>${pill}
+              <span style="margin-left:8px">${escHtml(time)}</span>
+            </div>
+            <div style="color:#c0c0e0;line-height:1.5">${escHtml(c.content?.text || '')}</div>
+          </div>`;
+        }).join('');
+        body.innerHTML = `
+          <strong style="color:#9090cc">${escHtml(summary)}</strong>
+          <div style="border-top:1px solid #1a1a2e;padding-top:12px;margin-top:12px">${thread}</div>`;
+      } else {
+        body.innerHTML = `<strong>${escHtml(summary)}</strong><br><br><em style="color:#3a3a5a">No communications recorded.</em>`;
+      }
+    } catch (_) {
+      body.innerHTML = `<strong>${escHtml(summary)}</strong><br><br><em style="color:#3a3a5a">Could not load thread.</em>`;
+    }
+  }
+  function closeModal() { document.getElementById('modal').classList.remove('open'); }
+  document.getElementById('modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('modal')) closeModal();
+  });
+
+  // ── Buttons ─────────────────────────────────────────────────────────────────
+  async function runSms() {
+    const btn = document.getElementById('btn-sms');
+    btn.disabled = true;
+    const res = await fetch('/cron/sms', { method: 'POST' });
+    if (!res.ok) addLog('ERROR', 'SMS outreach failed');
+    btn.disabled = false;
+  }
+
+  async function closeChat() {
+    const btn = document.getElementById('btn-close');
+    btn.disabled = true;
+    const res = await fetch('/cron/close-chat', { method: 'POST' });
+    if (!res.ok) addLog('ERROR', 'Close chat failed');
+    btn.disabled = false;
+  }
+
+  async function runVoice() {
+    const btn = document.getElementById('btn-voice');
+    btn.disabled = true;
+    const res = await fetch('/cron/voice', { method: 'POST' });
+    if (!res.ok) addLog('ERROR', 'Voice escalation failed');
+    btn.disabled = false;
+  }
+
+  // ── Chat input (member reply from console) ────────────────────────────────
+  const chatInput = document.getElementById('chat-input');
+  const chatSend  = document.getElementById('chat-send');
+
+  async function sendChatMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+    chatInput.value = '';
+    chatSend.disabled = true;
+    try {
+      await fetch('/chat/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+    } catch (_) {}
+    chatSend.disabled = false;
+    chatInput.focus();
+  }
+
+  chatSend.addEventListener('click', sendChatMessage);
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+  });
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
